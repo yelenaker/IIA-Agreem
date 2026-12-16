@@ -879,17 +879,26 @@ showSignedInSender();
    exact JSON key names may vary, so every read goes through
    pick(), which tries a list of likely key spellings.)
    ============================================================ */
+/* Admin-only data: sent as POST with the ID token in the body (never in
+   the URL). The backend rejects it unless the token belongs to an admin. */
 function apiGet(action, params){
-  var url = new URL(API_BASE);
-  url.searchParams.set('action', action);
-  if (params) Object.keys(params).forEach(function(k){
-    if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
-  });
-  return fetch(url.toString(), { method:'GET' }).then(function(res){
+  var body = Object.assign({ action:action }, params || {});
+  if (window.STUAuth && window.STUAuth.getIdToken()) body.idToken = window.STUAuth.getIdToken();
+  return fetch(API_BASE, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // text/plain avoids a CORS preflight
+    body: JSON.stringify(body)
+  }).then(function(res){
     if (!res.ok) throw new Error('The server responded with status ' + res.status + '.');
     return res.json();
   }).then(function(json){
-    if (json && json.error) throw new Error(json.error);
+    if (json && json.error){
+      if (/access denied/i.test(json.error)){
+        if (window.STUAuth) window.STUAuth.signOut();
+        window.location.replace('map.html');
+      }
+      throw new Error(json.error);
+    }
     return json;
   });
 }
@@ -906,7 +915,10 @@ function apiPost(action, payload){
   }).then(function(text){
     var json;
     try { json = JSON.parse(text); } catch(e){ json = { result:text }; }
-    if (json && json.error) throw new Error(json.error);
+    if (json && json.error){
+      if (/access denied/i.test(json.error)){ if (window.STUAuth) window.STUAuth.signOut(); window.location.replace('map.html'); }
+      throw new Error(json.error);
+    }
     return json;
   });
 }

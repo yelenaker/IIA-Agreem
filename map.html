@@ -2268,13 +2268,12 @@
           mainSection.classList.remove("hidden");
           refreshBtn.classList.add("spinning");
 
-          apiGet("applications")
+          apiGet("map") // public endpoint: signed agreements only
             .then(function (raw) {
               var rows = extractList(raw);
               var normalized = rows.map(normalizeApplication);
 
               allAgreements = normalized.filter(function (a) {
-                if (a.statusKey !== "signed") return false;
                 if (a.country.toLowerCase() === "slovakia") return false;
                 if (
                   a.university.toLowerCase() ===

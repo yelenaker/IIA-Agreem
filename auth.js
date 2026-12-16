@@ -107,6 +107,10 @@ function decodeJwt(token){
     return JSON.parse(json);
   } catch(e){ return null; }
 }
+function tokenValid(idToken){
+  var c = idToken && decodeJwt(idToken);
+  return !!(c && c.exp && c.exp * 1000 > Date.now() + 30000);
+}
 function notify(){
   listeners.forEach(function(cb){ try { cb(getUser()); } catch(e){ console.error(e); } });
   document.dispatchEvent(new CustomEvent('stuauth:change', { detail: getUser() }));
@@ -232,11 +236,15 @@ function handleCredentialResponse(response){
 
   /* Show something immediately (optimistic UI) while the backend
      confirms the Admin role — avoids a flash of "Admin sign in". */
+  /* Same admin re-signing in on this device: show Admin at once. The
+     backend re-checks the token on every data request anyway. */
+  var prev = loadSession();
+  var wasAdmin = !!(prev && prev.email === claims.email && prev.role === 'Admin' && prev.authorized);
   session = {
     email: claims.email, name: claims.name, picture: claims.picture,
-    idToken: idToken, role: 'Viewer', authorized: false
+    idToken: idToken, role: wasAdmin ? 'Admin' : 'Viewer', authorized: wasAdmin
   };
-  render(); persistSession();
+  render(); persistSession(); if (wasAdmin) notify();
 
   verifyWithBackend(idToken).then(function(result){
     session.authorized = result.authorized;
@@ -244,11 +252,16 @@ function handleCredentialResponse(response){
     session.email = result.email || session.email;
     session.name = result.name || session.name;
     session.picture = result.picture || session.picture;
+    if (!result.authorized){
+      /* Only authorized admins may stay signed in. */
+      signOut();
+      alert('Only authorized STU International Office administrators can sign in. ' + (claims.email || '') + ' is not on the admin list.');
+      return;
+    }
     persistSession(); render(); notify();
   }).catch(function(err){
     console.error('checkAuthorization failed:', err);
-    session.authorized = false; session.role = 'Viewer';
-    persistSession(); render(); notify();
+    if (!wasAdmin){ signOut(); alert('Could not verify admin access. Please try again.'); }
   });
 }
 
@@ -347,32 +360,27 @@ function requireAdminOrRedirect(redirectUrl){
   var cached = loadSession();
   var idToken = (cached && cached.idToken) || session.idToken;
 
-  if (!idToken){
+  if (!idToken || !(cached && cached.role === 'Admin' && cached.authorized)){
     window.location.replace(redirectUrl);
     return Promise.resolve(false);
   }
 
-  return verifyWithBackend(idToken).then(function(result){
-    session = {
-      email: result.email || (cached && cached.email) || session.email,
-      name: result.name || (cached && cached.name) || session.name,
-      picture: result.picture || (cached && cached.picture) || session.picture,
-      idToken: idToken,
-      role: result.role,
-      authorized: result.authorized
-    };
-    persistSession();
-    render();
-    notify();
-    if (!result.authorized){
-      window.location.replace(redirectUrl);
-      return false;
-    }
-    return true;
-  }).catch(function(err){
-    console.error('requireAdminOrRedirect: backend check failed, failing closed:', err);
-    window.location.replace(redirectUrl);
-    return false;
+  /* Fast path: a cached, unexpired admin token opens the page at once.
+     Safe because the backend rejects every data request without a valid
+     admin token; the check below still runs and bounces revoked admins. */
+  if (tokenValid(idToken)){
+    verifyWithBackend(idToken).then(function(result){
+      if (!result.authorized){ signOut(); window.location.replace(redirectUrl); }
+    }).catch(function(){});
+    return Promise.resolve(true);
+  }
+
+  /* Expired token: wait briefly for Google's silent re-sign-in. */
+  return new Promise(function(resolve){
+    var done = false;
+    function finish(ok){ if (done) return; done = true; if (!ok) window.location.replace(redirectUrl); resolve(ok); }
+    listeners.push(function(){ if (tokenValid(session.idToken) && session.role === 'Admin' && session.authorized) finish(true); });
+    setTimeout(function(){ finish(false); }, 8000);
   });
 }
 
@@ -381,7 +389,7 @@ function setupGsi(){
   google.accounts.id.initialize({
     client_id: GOOGLE_CLIENT_ID,
     callback: handleCredentialResponse,
-    auto_select: false,
+    auto_select: true, // returning admins are signed in without a click
     cancel_on_tap_outside: true
   });
   var hidden = document.getElementById('gsiHiddenBtn');
