@@ -168,7 +168,7 @@ function render(){
     if (gsiReady){
       authArea.innerHTML = '<div id="gsiSignInSlot" title="Admin sign in"></div>';
       google.accounts.id.renderButton(document.getElementById('gsiSignInSlot'),
-        { theme:'outline', size:'medium', shape:'pill', text:'signin', logo_alignment:'left', locale:'en' });
+        { theme:'outline', size:'medium', shape:'pill', text:'signin', logo_alignment:'left', locale:(typeof I18N !== 'undefined' && I18N.language) || 'en' });
     } else {
       authArea.innerHTML = '<button type="button" class="admin-link" id="adminSignInBtn">Admin sign in</button>';
       var btn = document.getElementById('adminSignInBtn');
@@ -463,6 +463,11 @@ function init(){
     }, 100);
   }
 }
+
+/* Re-draw Google's button in the newly chosen site language. */
+document.addEventListener('click', function(e){
+  if (e.target.closest && e.target.closest('.lang-btn') && !session.email) setTimeout(render, 0);
+});
 
 window.STUAuth = {
   isAdmin: function(){ return session.role === 'Admin' && session.authorized; },

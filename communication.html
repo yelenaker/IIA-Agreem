@@ -596,12 +596,46 @@ input,textarea{font-family:inherit;}
       <button type="button" class="admin-link" id="adminSignInBtn">Admin sign in</button>
     </div>
     <div id="gsiHiddenBtn" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;top:-9999px;left:-9999px;"></div>
+    <div class="language-switch">
+        <button class="lang-btn active" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="sk">SK</button>
+    </div>
     <button id="themeToggle" class="icon-btn" aria-label="Toggle color theme"></button>
   </div>
+<style>
+  .language-switch{
+      display:flex;
+      align-items:center;
+      gap:4px;
+      margin-right:6px;
+  }
+
+  .lang-btn{
+      border:none;
+      background:transparent;
+      color:var(--text-secondary);
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      padding:5px 8px;
+      border-radius:7px;
+      transition:.2s;
+  }
+
+  .lang-btn:hover{
+      background:var(--surface-sunken);
+  }
+
+  .lang-btn.active{
+      background:var(--accent-soft);
+      color:var(--accent);
+  }
+</style>
 </nav>
 
+<script src="translations.js?v=7"></script>
 <script src="config.js?v=3"></script>
-<script src="auth.js?v=5"></script>
+<script src="auth.js?v=7"></script>
 
 <main class="page">
   <header class="page-header">
@@ -746,8 +780,8 @@ input,textarea{font-family:inherit;}
       <button class="modal-close" id="previewModalClose"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="modal-body">
-      <div class="preview-row"><div class="preview-label">To</div><div class="preview-value" id="previewRecipients"></div></div>
-      <div class="preview-row"><div class="preview-label">Subject</div><div class="preview-value" id="previewSubject"></div></div>
+      <div class="preview-row"><div class="preview-label">To</div><div class="preview-value" id="previewRecipients" data-no-i18n></div></div>
+      <div class="preview-row"><div class="preview-label">Subject</div><div class="preview-value" id="previewSubject" data-no-i18n></div></div>
       <div class="preview-row">
         <div class="preview-label">Body</div>
         <iframe id="previewFrame" title="Email preview" style="width:100%;min-height:360px;border:1px solid var(--border);border-radius:var(--radius-sm);background:#fff;"></iframe>
@@ -772,7 +806,7 @@ input,textarea{font-family:inherit;}
     </div>
     <div class="modal-body">
       <div class="preview-row"><div class="preview-label">Recipients</div><div class="preview-value" id="sendRecipients"></div></div>
-      <div class="preview-row"><div class="preview-label">Subject</div><div class="preview-value" id="sendSubject"></div></div>
+      <div class="preview-row"><div class="preview-label">Subject</div><div class="preview-value" id="sendSubject" data-no-i18n></div></div>
       <div class="preview-row">
         <div class="preview-label">Attachments</div>
         <div class="attachment-row"><span>No attachments</span></div>

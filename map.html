@@ -1104,16 +1104,50 @@
             left: -9999px;
           "
         ></div>
-        <button
+        <div class="language-switch">
+        <button class="lang-btn active" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="sk">SK</button>
+    </div>
+    <button
           id="themeToggle"
           class="icon-btn"
           aria-label="Toggle color theme"
         ></button>
       </div>
-    </nav>
+    <style>
+  .language-switch{
+      display:flex;
+      align-items:center;
+      gap:4px;
+      margin-right:6px;
+  }
 
-    <script src="config.js?v=3"></script>
-<script src="auth.js?v=5"></script>
+  .lang-btn{
+      border:none;
+      background:transparent;
+      color:var(--text-secondary);
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      padding:5px 8px;
+      border-radius:7px;
+      transition:.2s;
+  }
+
+  .lang-btn:hover{
+      background:var(--surface-sunken);
+  }
+
+  .lang-btn.active{
+      background:var(--accent-soft);
+      color:var(--accent);
+  }
+</style>
+</nav>
+
+    <script src="translations.js?v=7"></script>
+<script src="config.js?v=3"></script>
+<script src="auth.js?v=7"></script>
 
     <main class="page">
       <header class="page-header">
@@ -1396,10 +1430,10 @@
           { code: "UM", label: "Institute of Management (UM)" },
         ];
         var MOBILITY_DEFS = [
-          { code: "SMS", label: "SMS — Študentská mobilita na štúdium" },
-          { code: "SMT", label: "SMT — Študentská mobilita na stáž" },
-          { code: "STA", label: "STA — Mobilita zamestnancov na výučbu" },
-          { code: "STT", label: "STT — Mobilita zamestnancov na školenie" },
+          { code: "SMS", label: "SMS — Student Mobility for Studies" },
+          { code: "SMT", label: "SMT — Student Mobility for Traineeships" },
+          { code: "STA", label: "STA — Staff Mobility for Teaching" },
+          { code: "STT", label: "STT — Staff Mobility for Training" },
           { code: "BIP", label: "BIP — Blended Intensive Programme" },
         ];
         var LEVEL_DEFS = ["Bachelor", "Master", "PhD"];

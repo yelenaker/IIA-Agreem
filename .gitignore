@@ -2,3 +2,4 @@
 config.js
 1.txt
 *.xlsx
+.claude/
