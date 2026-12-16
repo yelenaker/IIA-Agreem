@@ -12,7 +12,7 @@
        jump to another page on this site) restores it instantly.
      - Exposing window.STUAuth so each page's own script can gate
        its admin-only controls. Two roles only: 'Admin' / 'Viewer'.
-     - Exposing requireAdminOrRedirect(), which index.html and
+     - Exposing requireAdminOrRedirect(), which statistics.html and
        communication.html call on load to re-verify with the
        backend and bounce non-admins back to the Partner Map —
        this is what stops a direct URL hit from ever showing
@@ -199,7 +199,7 @@ function render(){
    keeps a Guest/Viewer from being invited to click a link that
    will only ever bounce them back.
    ------------------------------------------------------------ */
-var ADMIN_ONLY_PAGES = ['index.html', 'communication.html'];
+var ADMIN_ONLY_PAGES = ['statistics.html', 'communication.html'];
 var navLockStyleInjected = false;
 function ensureNavLockStyle(){
   if (navLockStyleInjected) return;
@@ -415,7 +415,7 @@ function setupGsi(){
      without the person having to click anything. If Google has no
      active session anymore, this silently does nothing and the
      cached UI from localStorage just stays as-is. */
-  if (session.email){
+  if (session.email && !tokenValid(session.idToken)){ // only when the 1-hour Google token has run out
     try { google.accounts.id.prompt(); } catch(e){}
   }
 }

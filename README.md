@@ -159,7 +159,8 @@ Deployment
 
 ```
 /
-├── index.html              # Statistics dashboard (admin only)
+├── index.html              # Redirects to the public partner map
+├── statistics.html         # Statistics dashboard (admin only)
 ├── map.html                # Public partner map
 ├── communication.html      # Communication Center (admin only)
 ├── auth.js                 # Google Sign-In, admin role check, Gmail token
