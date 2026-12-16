@@ -59,6 +59,9 @@ var API_BASE = window.APP_CONFIG.API_BASE;
 var GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 
 var STORAGE_KEY = "stuAuthSession";
+/* How long a verified admin stays signed in on this device without being
+   asked by Google again (Google's own ID token only lives 1 hour). */
+var SESSION_DAYS = 7;
 
 var session = { email:null, name:null, picture:null, idToken:null, role:'Viewer', authorized:false };
 var listeners = [];
@@ -242,7 +245,8 @@ function handleCredentialResponse(response){
   var wasAdmin = !!(prev && prev.email === claims.email && prev.role === 'Admin' && prev.authorized);
   session = {
     email: claims.email, name: claims.name, picture: claims.picture,
-    idToken: idToken, role: wasAdmin ? 'Admin' : 'Viewer', authorized: wasAdmin
+    idToken: idToken, role: wasAdmin ? 'Admin' : 'Viewer', authorized: wasAdmin,
+    signedInAt: Date.now()
   };
   render(); persistSession(); if (wasAdmin) notify();
 
@@ -365,23 +369,27 @@ function requireAdminOrRedirect(redirectUrl){
     return Promise.resolve(false);
   }
 
-  /* Fast path: a cached, unexpired admin token opens the page at once.
-     Safe because the backend rejects every data request without a valid
-     admin token; the check below still runs and bounces revoked admins. */
+  /* A remembered admin opens the page at once, with no Google prompt.
+     While Google's token is still fresh, re-check it in the background and
+     bounce an admin who has since been removed from AuthorizedUsers. */
   if (tokenValid(idToken)){
     verifyWithBackend(idToken).then(function(result){
       if (!result.authorized){ signOut(); window.location.replace(redirectUrl); }
     }).catch(function(){});
-    return Promise.resolve(true);
   }
+  return Promise.resolve(true);
+}
 
-  /* Expired token: wait briefly for Google's silent re-sign-in. */
-  return new Promise(function(resolve){
-    var done = false;
-    function finish(ok){ if (done) return; done = true; if (!ok) window.location.replace(redirectUrl); resolve(ok); }
-    listeners.push(function(){ if (tokenValid(session.idToken) && session.role === 'Admin' && session.authorized) finish(true); });
-    setTimeout(function(){ finish(false); }, 8000);
-  });
+/* Called by pages when the backend answers "Access denied": with an
+   expired Google token, ask Google for a fresh one; otherwise the user
+   really isn't an admin any more. */
+function handleAccessDenied(){
+  if (session.email && !tokenValid(session.idToken) && window.google && google.accounts && google.accounts.id){
+    google.accounts.id.prompt();
+    return;
+  }
+  signOut();
+  window.location.replace('map.html');
 }
 
 function setupGsi(){
@@ -415,9 +423,6 @@ function setupGsi(){
      without the person having to click anything. If Google has no
      active session anymore, this silently does nothing and the
      cached UI from localStorage just stays as-is. */
-  if (session.email && !tokenValid(session.idToken)){ // only when the 1-hour Google token has run out
-    try { google.accounts.id.prompt(); } catch(e){}
-  }
 }
 
 /* ------------------------------------------------------------
@@ -425,7 +430,11 @@ function setupGsi(){
    ------------------------------------------------------------ */
 function init(){
   var cached = loadSession();
-  if (cached && cached.email) session = cached;
+  if (cached && cached.email){
+    if (!cached.signedInAt) cached.signedInAt = Date.now();
+    if (Date.now() - cached.signedInAt > SESSION_DAYS * 864e5) clearSession();
+    else { session = cached; persistSession(); }
+  }
   render();
   notify();
 
@@ -453,7 +462,8 @@ window.STUAuth = {
   onChange: function(cb){ if (typeof cb === 'function') listeners.push(cb); },
   signOut: signOut,
   requestGmailAccessToken: requestGmailAccessToken,
-  requireAdminOrRedirect: requireAdminOrRedirect
+  requireAdminOrRedirect: requireAdminOrRedirect,
+  handleAccessDenied: handleAccessDenied
 };
 
 if (document.readyState === 'loading'){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script src="theme.js"></script>
+<script src="theme.js?v=3"></script>
 <title>Communication · STU International Office</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -600,8 +600,8 @@ input,textarea{font-family:inherit;}
   </div>
 </nav>
 
-<script src="config.js"></script>
-<script src="auth.js"></script>
+<script src="config.js?v=3"></script>
+<script src="auth.js?v=3"></script>
 
 <main class="page">
   <header class="page-header">
@@ -893,10 +893,7 @@ function apiGet(action, params){
     return res.json();
   }).then(function(json){
     if (json && json.error){
-      if (/access denied/i.test(json.error)){
-        if (window.STUAuth) window.STUAuth.signOut();
-        window.location.replace('map.html');
-      }
+      if (/access denied/i.test(json.error) && window.STUAuth) window.STUAuth.handleAccessDenied();
       throw new Error(json.error);
     }
     return json;
@@ -916,7 +913,7 @@ function apiPost(action, payload){
     var json;
     try { json = JSON.parse(text); } catch(e){ json = { result:text }; }
     if (json && json.error){
-      if (/access denied/i.test(json.error)){ if (window.STUAuth) window.STUAuth.signOut(); window.location.replace('map.html'); }
+      if (/access denied/i.test(json.error) && window.STUAuth) window.STUAuth.handleAccessDenied();
       throw new Error(json.error);
     }
     return json;
