@@ -600,6 +600,7 @@ input,textarea{font-family:inherit;}
   </div>
 </nav>
 
+<script src="config.js"></script>
 <script src="auth.js"></script>
 
 <main class="page">
@@ -666,10 +667,10 @@ input,textarea{font-family:inherit;}
         <div class="email-card">
           <div class="section-title">Email</div>
           <div class="sender-row" id="senderRow">
-            <div class="sender-avatar" id="senderAvatar">MD</div>
+            <div class="sender-avatar" id="senderAvatar">IO</div>
             <div class="sender-text">
               <div class="sender-name" id="senderName">International Office</div>
-              <div class="sender-email" id="senderEmail">redacted@example.com</div>
+              <div class="sender-email" id="senderEmail">—</div>
             </div>
           </div>
           <div id="templateChoice" class="template-choice"></div>
@@ -812,7 +813,7 @@ input,textarea{font-family:inherit;}
    every email goes out from the currently signed-in Admin's own
    Google account. See buildMimeMessage() / sendGmailMessage() below.
 */
-var API_BASE = "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec";
+var API_BASE = window.APP_CONFIG.API_BASE;
 
 /* ============================================================
    ICONS (inline, no external icon library)
@@ -1037,14 +1038,14 @@ function sheetsSerialToDate(num){
    local fallback if ?action=faculties isn't available)
    ============================================================ */
 var FACULTY_DIRECTORY = {
-  SvF:   { label:'Faculty of Civil Engineering (SvF)',                                    coordinator:'Katarína Gajdošová', email:'redacted@example.com' },
-  SjF:   { label:'Faculty of Mechanical Engineering (SjF)',                                coordinator:'Marcela Pokusová', email:'redacted@example.com' },
-  FEI:   { label:'Faculty of Electrical Engineering and Information Technology (FEI)',     coordinator:'Andrej Babinec', email:'redacted@example.com' },
-  FCHPT: { label:'Faculty of Chemical and Food Technology (FCHPT)',                        coordinator:'Miloslav Drtil', email:'redacted@example.com' },
-  FAD:   { label:'Faculty of Architecture and Design (FAD)',                               coordinator:'Klára Macháčová', email:'redacted@example.com' },
-  MTF:   { label:'Faculty of Materials Science and Technology (MTF)',                      coordinator:'Libor Ďuriška', email:'redacted@example.com' },
-  FIIT:  { label:'Faculty of Informatics and Information Technologies (FIIT)',              coordinator:'Katarína Jelemenská', email:'redacted@example.com' },
-  UM:    { label:'Institute of Management (UM)',                                           coordinator:'Július Golej', email:'redacted@example.com' }
+  SvF:   { label:'Faculty of Civil Engineering (SvF)',                                    coordinator:'', email:'' },
+  SjF:   { label:'Faculty of Mechanical Engineering (SjF)',                                coordinator:'', email:'' },
+  FEI:   { label:'Faculty of Electrical Engineering and Information Technology (FEI)',     coordinator:'', email:'' },
+  FCHPT: { label:'Faculty of Chemical and Food Technology (FCHPT)',                        coordinator:'', email:'' },
+  FAD:   { label:'Faculty of Architecture and Design (FAD)',                               coordinator:'', email:'' },
+  MTF:   { label:'Faculty of Materials Science and Technology (MTF)',                      coordinator:'', email:'' },
+  FIIT:  { label:'Faculty of Informatics and Information Technologies (FIIT)',              coordinator:'', email:'' },
+  UM:    { label:'Institute of Management (UM)',                                           coordinator:'', email:'' }
 };
 var MOBILITY_DEFS = [
   { code:'SMS', label:'SMS — Student Mobility for Studies' },
@@ -1190,22 +1191,7 @@ function loadDrafts(){
    HTML in the textarea — appended automatically to the HTML
    version of the email at preview time and at send time.
    ============================================================ */
-var SIGNATURE_HTML =
-'<table style="padding:0;margin:0;width:530px;font-size:12pt;font-family:Calibri,Arial,sans-serif;color:#000;border-collapse:collapse;" cellspacing="0" cellpadding="0" border="0">' +
-'<tr><td rowspan="3" style="width:140px;vertical-align:top;"><img width="120" src="https://www.stuba.sk/buxus/images/stu/informacie_pre/media/logo/stu.png" alt="STU logo"></td>' +
-'<td colspan="2"><b>Mgr. International Office</b></td></tr>' +
-'<tr><td colspan="2">Erasmus+ institutional coordinator</td></tr>' +
-'<tr><td colspan="2">&nbsp;</td></tr>' +
-'<tr><td></td><td colspan="2">Department of International Relations</td></tr>' +
-'<tr><td></td><td colspan="2">Rector\'s Office</td></tr>' +
-'<tr><td></td><td colspan="2">Slovak University of Technology in Bratislava</td></tr>' +
-'<tr><td colspan="3">&nbsp;</td></tr>' +
-'<tr><td></td><td style="color:#971d31;"><b>T</b>:</td><td>+000 000 000 000</td></tr>' +
-'<tr><td></td><td style="color:#971d31;"><b>E</b>:</td><td><a href="mailto:redacted@example.com">redacted@example.com</a></td></tr>' +
-'<tr><td colspan="3">&nbsp;</td></tr>' +
-'<tr><td></td><td style="color:#971d31;"><b>A</b>:</td><td>Vazovova 5<br>812 43 Bratislava<br>Slovak Republic</td></tr>' +
-'<tr><td></td><td style="color:#971d31;"><b>W</b>:</td><td><a href="https://www.stuba.sk">www.stuba.sk</a></td></tr>' +
-'</table>';
+var SIGNATURE_HTML = window.APP_CONFIG.SIGNATURE_HTML || '';
 
 /* Converts the plain-text editor body into HTML paragraphs
    (blank line = new paragraph, single newline = <br>). */
@@ -1448,7 +1434,7 @@ function buildFacultyBody(app, descriptionText){
   lines.push('Ďakujem.');
   lines.push('');
   lines.push('S pozdravom,');
-  lines.push('International Office');
+  lines.push(window.APP_CONFIG.SENDER_NAME || '');
 
   return lines.join('\n');
 
@@ -1470,7 +1456,7 @@ function buildPartnerBody(app){
   lines.push('Thank you for your interest in cooperating with the Slovak University of Technology in Bratislava. We appreciate your patience during the internal evaluation process.');
   lines.push('');
   lines.push('Kind regards,');
-  lines.push('International Office');
+  lines.push(window.APP_CONFIG.SENDER_NAME || '');
   return lines.join('\n');
 }
 function composeEmail(app, templateKey){

@@ -324,3 +324,11 @@ Possible future enhancements include:
 # Author
 
 Developed as a Bachelor's project for the **International Office of the Slovak University of Technology (STU)** to automate the Erasmus+ Inter-Institutional Agreement management process.
+---
+
+# Configuration
+
+Private deployment values (Apps Script endpoint, OAuth client ID, sender signature) are not stored in this repository.
+
+- Local run: copy `config.example.js` to `config.js` and fill it in.
+- Production: GitHub Actions (`.github/workflows/pages.yml`) writes `config.js` from the `APP_CONFIG_JS` repository secret and deploys to GitHub Pages.
