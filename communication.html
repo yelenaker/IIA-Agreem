@@ -861,6 +861,18 @@ function isAdminOrWarn(){
 document.addEventListener('stuauth:change', applyRolePermissions);
 applyRolePermissions();
 
+/* Gmail always sends as the signed-in account, so show that account as the sender. */
+function showSignedInSender(){
+  var u = window.STUAuth && window.STUAuth.getUser();
+  if (!u || !u.email) return;
+  var name = u.name || u.email;
+  document.getElementById('senderName').textContent = name;
+  document.getElementById('senderEmail').textContent = u.email;
+  document.getElementById('senderAvatar').textContent = name.trim().split(/\s+/).map(function(p){ return p[0]; }).slice(0,2).join('').toUpperCase();
+}
+document.addEventListener('stuauth:change', showSignedInSender);
+showSignedInSender();
+
 /* ============================================================
    GENERIC API + NORMALIZATION HELPERS
    (same resilient pattern used across the app: the backend's

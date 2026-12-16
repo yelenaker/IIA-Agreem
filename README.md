@@ -1,5 +1,7 @@
 # STU Inter-Institutional Agreement Management System
 
+**Live demo:** https://yelenaker.github.io/IIA-Agreem/map.html (the partner map is public; statistics and communication require an authorized admin Google account).
+
 A modern web application developed for the **International Office of the Slovak University of Technology (STU)** to automate the management of Erasmus+ Inter-Institutional Agreement (IIA) applications.
 
 The system replaces manual work with Google Sheets and email communication by providing a centralized dashboard, interactive statistics, communication tools, and partner visualization.
@@ -157,20 +159,15 @@ Deployment
 
 ```
 /
-│
-├── index.html                # Dashboard
-├── map.html                  # Partner map
-├── communication.html        # Communication Center
-│
-├── css/
-│   └── styles.css
-│
-├── js/
-│   ├── translations.js
-│   ├── api.js
-│   └── helpers.js
-│
-└── assets/
+├── index.html              # Statistics dashboard (admin only)
+├── map.html                # Public partner map
+├── communication.html      # Communication Center (admin only)
+├── auth.js                 # Google Sign-In, admin role check, Gmail token
+├── theme.js                # Light / dark theme
+├── translations.js         # EN / SK strings
+├── config.example.js       # Template for private config.js (not committed)
+└── .github/workflows/
+    └── pages.yml           # Builds config.js from a secret and deploys Pages
 ```
 
 ---
