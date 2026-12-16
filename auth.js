@@ -168,7 +168,7 @@ function render(){
     if (gsiReady){
       authArea.innerHTML = '<div id="gsiSignInSlot" title="Admin sign in"></div>';
       google.accounts.id.renderButton(document.getElementById('gsiSignInSlot'),
-        { theme:'outline', size:'medium', shape:'pill', text:'signin', logo_alignment:'left' });
+        { theme:'outline', size:'medium', shape:'pill', text:'signin', logo_alignment:'left', locale:'en' });
     } else {
       authArea.innerHTML = '<button type="button" class="admin-link" id="adminSignInBtn">Admin sign in</button>';
       var btn = document.getElementById('adminSignInBtn');
