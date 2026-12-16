@@ -162,9 +162,18 @@ function render(){
   if (!authArea) return;
 
   if (!session.email){
-    authArea.innerHTML = '<button type="button" class="admin-link" id="adminSignInBtn">Admin sign in</button>';
-    var btn = document.getElementById('adminSignInBtn');
-    if (btn) btn.addEventListener('click', triggerSignIn);
+    /* Google's own "Sign in" button always opens the account chooser.
+       (The One Tap prompt is silently blocked by Google for a while after
+       a user closes it a few times, so it can't be the main way in.) */
+    if (gsiReady){
+      authArea.innerHTML = '<div id="gsiSignInSlot" title="Admin sign in"></div>';
+      google.accounts.id.renderButton(document.getElementById('gsiSignInSlot'),
+        { theme:'outline', size:'medium', shape:'pill', text:'signin', logo_alignment:'left' });
+    } else {
+      authArea.innerHTML = '<button type="button" class="admin-link" id="adminSignInBtn">Admin sign in</button>';
+      var btn = document.getElementById('adminSignInBtn');
+      if (btn) btn.addEventListener('click', triggerSignIn);
+    }
     updateProtectedNav();
     return;
   }
@@ -405,6 +414,7 @@ function setupGsi(){
     google.accounts.id.renderButton(hidden, { theme:'outline', size:'large', type:'standard' });
   }
   gsiReady = true;
+  if (!session.email) render(); // swap the placeholder for Google's real button
 
   /* Separate OAuth *authorization* client for the Gmail access token.
      Its callback is (re)assigned per-request in requestGmailAccessToken()
