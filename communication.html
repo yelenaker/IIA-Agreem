@@ -631,7 +631,7 @@ input,textarea{font-family:inherit;}
       color:var(--accent);
   }
 </style>
-<link rel="stylesheet" href="mobile.css?v=6">
+<link rel="stylesheet" href="mobile.css?v=10">
 </nav>
 
 <script src="translations.js?v=7"></script>
@@ -655,8 +655,15 @@ input,textarea{font-family:inherit;}
 
   <section id="cardsSection" class="cards-grid" aria-label="Communication summary"></section>
 
+  <!-- Phones: the application list opens as a bottom sheet from this button. -->
+  <button id="appsSheetBtn" class="apps-sheet-btn" type="button" aria-controls="appsListCol" aria-expanded="false">
+    <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+    <span>Applications</span><span id="appsSheetCount" class="apps-sheet-count"></span>
+  </button>
+  <div id="appsSheetBackdrop" class="apps-sheet-backdrop"></div>
+
   <section id="mainSection" class="comm-layout" aria-label="Applications and email workspace">
-    <div class="list-col">
+    <div class="list-col" id="appsListCol">
       <div class="filter-card">
         <div class="filter-card-head"><h3>Search</h3></div>
         <div class="search-wrap" style="margin-top:10px;">
@@ -1707,10 +1714,12 @@ function renderList(){
   Array.prototype.forEach.call(appList.querySelectorAll('.app-item'), function(el){
     el.addEventListener('click', function(){
       selectApp(el.getAttribute('data-id'));
+      setAppsSheet(false);
       // One-column layout: jump to the details the tap just opened.
       if (window.matchMedia('(max-width:1100px)').matches) workspaceContent.scrollIntoView({ behavior:'smooth', block:'start' });
     });
   });
+  document.getElementById('appsSheetCount').textContent = appList.querySelectorAll('.app-item').length;
 }
 
 
@@ -1959,6 +1968,15 @@ function paintSourceRow(composed){
     sourceChipsEl.innerHTML = '';
   }
 }
+
+/* Bottom sheet with the application list (phones only; CSS ignores the class elsewhere). */
+function setAppsSheet(open){
+  document.body.classList.toggle('apps-open', open);
+  document.getElementById('appsSheetBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.getElementById('appsSheetBtn').addEventListener('click', function(){ setAppsSheet(true); });
+document.getElementById('appsSheetBackdrop').addEventListener('click', function(){ setAppsSheet(false); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setAppsSheet(false); });
 
 function selectApp(id){
   state.selectedId = id;
