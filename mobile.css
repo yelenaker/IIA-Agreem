@@ -52,12 +52,12 @@
   .leaflet-popup-content { width: calc(100vw - 88px) !important; }
 
   /* Charts: shorter and tighter on phones. */
-  .charts-grid { gap: 12px !important; }
-  .chart-card { padding: 14px 12px 10px !important; }
-  .chart-card-head { margin-bottom: 8px; }
+  .charts-grid { gap: 8px !important; }
+  .chart-card { padding: 10px 10px 6px !important; }
+  .chart-card-head { margin-bottom: 4px; }
   .chart-card-head h3 { font-size: 14px; }
   .chart-card-sub { font-size: 10.5px; }
-  .chart-canvas-wrap, .chart-card--wide .chart-canvas-wrap { height: 230px !important; }
+  .chart-canvas-wrap, .chart-card--wide .chart-canvas-wrap { height: 165px; }
 
   /* Communication */
   .chart-card, .detail-card, .email-card, .list-col { border-radius: 14px; }

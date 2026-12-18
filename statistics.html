@@ -356,7 +356,7 @@ a{color:inherit;text-decoration:none;}
       color:var(--accent);
   }
 </style>
-<link rel="stylesheet" href="mobile.css?v=10">
+<link rel="stylesheet" href="mobile.css?v=12">
 
 </nav>
 
@@ -772,17 +772,18 @@ function renderAllCharts(computed){
       var colors = labels.map(function(l,i){
         return cssVar(STATUS_COLOR_BY_LABEL[l] || PALETTE[i % PALETTE.length]);
       });
+      if (PHONE) ctx.canvas.parentElement.style.height = '140px';
       chartInstances[def.id] = new Chart(ctx, {
         type:'doughnut',
         data:{ labels:labels, datasets:[{ data:values, backgroundColor:colors, borderWidth:0, hoverOffset:6 }]},
         options:{
-          responsive:true, maintainAspectRatio:false, cutout:'62%',
-          plugins:{ legend:{ position:'bottom', labels:{
-            boxWidth:PHONE ? 8 : 10, boxHeight:PHONE ? 8 : 10, padding:PHONE ? 8 : 12, font:{size:PHONE ? 10.5 : 11.5},
+          responsive:true, maintainAspectRatio:false, cutout:PHONE ? '66%' : '62%',
+          plugins:{ legend:{ position:PHONE ? 'right' : 'bottom', labels:{
+            boxWidth:PHONE ? 7 : 10, boxHeight:PHONE ? 7 : 10, padding:PHONE ? 6 : 12, font:{size:PHONE ? 10 : 11.5},
             // Phones: shorten long legend names; the tooltip still shows the full name.
             generateLabels:function(chart){
               var items = Chart.overrides.doughnut.plugins.legend.labels.generateLabels(chart);
-              if (PHONE) items.forEach(function(it){ if (it.text.length > 22) it.text = it.text.slice(0, 21) + '…'; });
+              if (PHONE) items.forEach(function(it){ if (it.text.length > 16) it.text = it.text.slice(0, 15) + '…'; });
               return items;
             } } }, tooltip:{ padding:10, cornerRadius:8 } }
         }
