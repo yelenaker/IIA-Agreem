@@ -474,7 +474,8 @@ window.STUAuth = {
   isAdmin: function(){ return session.role === 'Admin' && session.authorized; },
   isSignedIn: function(){ return !!session.email; },
   getUser: getUser,
-  getIdToken: function(){ return session.idToken; },
+  // pages may call before init() runs on DOMContentLoaded, so fall back to the stored session
+  getIdToken: function(){ return session.idToken || (loadSession() || {}).idToken || null; },
   onChange: function(cb){ if (typeof cb === 'function') listeners.push(cb); },
   signOut: signOut,
   requestGmailAccessToken: requestGmailAccessToken,
