@@ -1,0 +1,61 @@
+/* Phone layout shared by statistics, map and communication. Loaded after each page's own styles. */
+@media (max-width: 640px) {
+  /* Header: brand + language + theme on one row, account on the next. */
+  /* backdrop-filter would trap the fixed tab bar inside the header, so use a solid header here. */
+  .topbar { flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface); z-index: 1100; }
+  .topbar-right { display: contents; }
+  .brand { flex: 1; min-width: 0; margin-right: 0; }
+  .brand-text { min-width: 0; overflow: hidden; }
+  .language-switch, .icon-btn { flex: none; }
+  .brand-name { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .language-switch { margin-right: 0; }
+  .auth-area { order: 5; flex: 1 1 100%; }
+  .auth-area:empty { display: none; }
+  .user-chip { width: 100%; }
+  .user-text { flex: 1; max-width: none; min-width: 0; }
+
+  /* Navigation becomes an app-style tab bar at the bottom of the screen. */
+  .topbar-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+    display: flex; gap: 4px; margin: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, .06);
+  }
+  .topbar-nav .nav-link {
+    flex: 1; text-align: center; padding: 11px 4px; font-size: 13px; border-radius: 10px;
+  }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+
+  /* Page */
+  .page { padding: 18px 14px 32px; }
+  .page-header { margin-bottom: 18px; gap: 10px; }
+  .page-header h1, .page-title { font-size: 24px; line-height: 1.2; }
+
+  /* Summary cards: two compact cards per row instead of one tall card. */
+  .cards-grid { grid-template-columns: 1fr 1fr !important; gap: 8px; margin-bottom: 16px; }
+  .stat-card { padding: 11px 12px; gap: 2px; position: relative; min-height: 0; }
+  .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stat-icon { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 7px; }
+  .stat-icon svg { width: 13px; height: 13px; }
+  .stat-value { font-size: 21px; }
+  .stat-label { font-size: 11.5px; line-height: 1.25; padding-right: 4px; }
+
+  /* Map page: the map comes first, filters below it. */
+  .map-layout { display: flex !important; flex-direction: column; gap: 14px; }
+  .map-layout > * { width: 100%; min-width: 0; }
+  .map-card { order: -1; }
+  #mapEl { height: 58vh !important; min-height: 320px; }
+  .leaflet-popup-content { width: calc(100vw - 88px) !important; }
+
+  /* Charts and communication */
+  .chart-card, .detail-card, .email-card, .list-col { border-radius: 14px; }
+  #workspaceContent { scroll-margin-top: 110px; }
+  .toast-stack { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+
+  /* Comfortable tap targets and no iOS zoom-on-focus (needs >=16px). */
+  input[type="text"], input[type="search"], input[type="email"], select, textarea { font-size: 16px !important; }
+  .btn, .icon-btn { min-height: 40px; }
+}

@@ -631,6 +631,7 @@ input,textarea{font-family:inherit;}
       color:var(--accent);
   }
 </style>
+<link rel="stylesheet" href="mobile.css?v=6">
 </nav>
 
 <script src="translations.js?v=7"></script>
@@ -1704,7 +1705,11 @@ function renderList(){
     '</div>';
   }).join('');
   Array.prototype.forEach.call(appList.querySelectorAll('.app-item'), function(el){
-    el.addEventListener('click', function(){ selectApp(el.getAttribute('data-id')); });
+    el.addEventListener('click', function(){
+      selectApp(el.getAttribute('data-id'));
+      // One-column layout: jump to the details the tap just opened.
+      if (window.matchMedia('(max-width:1100px)').matches) workspaceContent.scrollIntoView({ behavior:'smooth', block:'start' });
+    });
   });
 }
 
