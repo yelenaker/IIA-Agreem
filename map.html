@@ -1146,9 +1146,10 @@
 <link rel="stylesheet" href="mobile.css?v=12">
 </nav>
 
-    <script src="translations.js?v=7"></script>
+    <script src="translations.js?v=8"></script>
+<script src="site-data.js?v=1"></script>
 <script src="config.js?v=3"></script>
-<script src="auth.js?v=7"></script>
+<script src="auth.js?v=8"></script>
 
     <main class="page">
       <header class="page-header">
@@ -1561,7 +1562,7 @@
           return {
             id: pick(a, ["id", "ID", "rowIndex", "row"]) || "row-" + idx,
             university: (university || "").toString().trim(),
-            country: (country || "").toString().trim(),
+            country: STUClean.country(country),
             facultyCodes: extractFacultyCodes(facultyRaw),
             mobilityCodes: extractMobilityCodes(mobilityRaw, bipFlag),
             levels: extractLevels(levelRaw),
@@ -1749,6 +1750,7 @@
           czech: "czechia",
           "south-korea": "south korea",
           "republic of korea": "south korea",
+          "türkiye": "turkey",
         };
         function countryCentroid(country) {
           var key = (country || "").toString().trim().toLowerCase();
@@ -2303,8 +2305,27 @@
           mainSection.classList.remove("hidden");
           refreshBtn.classList.add("spinning");
 
+          // Show the last known agreements at once; the fresh answer replaces them if it differs.
+          var cachedMap = STUCache.get("map");
+          if (cachedMap) render(cachedMap);
+
           apiGet("map") // public endpoint: signed agreements only
             .then(function (raw) {
+              if (STUCache.set("map", raw) || !cachedMap) render(raw);
+            })
+            .catch(function (err) {
+              if (cachedMap) return; // keep showing the remembered data
+              console.error(err);
+              showError(
+                err.message || "Something went wrong while loading data.",
+              );
+            })
+            .finally(function () {
+              refreshBtn.classList.remove("spinning");
+            });
+
+          function render(raw) {
+            (function () {
               var rows = extractList(raw);
               var normalized = rows.map(normalizeApplication);
 
@@ -2336,16 +2357,8 @@
                   hour: "2-digit",
                   minute: "2-digit",
                 });
-            })
-            .catch(function (err) {
-              console.error(err);
-              showError(
-                err.message || "Something went wrong while loading data.",
-              );
-            })
-            .finally(function () {
-              refreshBtn.classList.remove("spinning");
-            });
+            })();
+          }
         }
 
         refreshBtn.addEventListener("click", load);

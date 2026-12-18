@@ -89,6 +89,7 @@ function persistSession(){
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); } catch(e){}
 }
 function clearSession(){
+  if (window.STUCache) STUCache.clear(); // cached admin data must not outlive the sign-in
   try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
   session = { email:null, name:null, picture:null, idToken:null, role:'Viewer', authorized:false };
 }

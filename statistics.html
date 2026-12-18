@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="theme.js?v=3"></script>
-<script src="translations.js?v=7"></script>
+<script src="translations.js?v=8"></script>
+<script src="site-data.js?v=1"></script>
 <title>Statistics · STU International Office</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -361,7 +362,7 @@ a{color:inherit;text-decoration:none;}
 </nav>
 
 <script src="config.js?v=3"></script>
-<script src="auth.js?v=7"></script>
+<script src="auth.js?v=8"></script>
 
 <main class="page">
   <header class="page-header">
@@ -557,7 +558,7 @@ function normalizeApplication(a){
   return {
     id: pick(a, ['id','ID','rowIndex','row']),
     applicant: applicant || '—',
-    country: country || 'Unknown',
+    country: STUClean.country(country) || 'Unknown',
     faculty: pick(a, ['faculty','Faculty','stuFaculty']),
     mobilityType: pick(a, ['mobilityType','mobility','Mobility']),
     studyLevel: pick(a, ['studyLevel','level','Study level']),
@@ -627,10 +628,12 @@ function computeAllStats(apps, stats){
 
   return {
     total:total, new:newCount, signed:signed, inProgress:inProgress, rejected:rejected,
-    byCountry:  pref(['byCountry','applicationsByCountry','countries'], function(){ return groupCount(apps, function(a){return a.country;}); }, 8),
-    byFaculty:  pref(['byFaculty','applicationsByFaculty','faculties'], function(){ return groupCount(apps, function(a){return splitMulti(a.faculty);}); }),
-    byMobility: pref(['byMobilityType','applicationsByMobilityType','mobilityTypes'], function(){ return groupCount(apps, function(a){return splitMulti(a.mobilityType);}); }),
-    byLevel:    pref(['byStudyLevel','applicationsByStudyLevel','studyLevels'], function(){ return groupCount(apps, function(a){return splitMulti(a.studyLevel);}); }),
+    /* Counted from the cleaned answers (one spelling per country, only real
+       faculties, standard mobility codes) instead of the raw form text. */
+    byCountry:  topNWithOther(groupCount(apps, function(a){return a.country;}), 8),
+    byFaculty:  groupCount(apps, function(a){return STUClean.faculties(a.faculty);}),
+    byMobility: groupCount(apps, function(a){return STUClean.mobilities(a.mobilityType);}),
+    byLevel:    groupCount(apps, function(a){return STUClean.levels(a.studyLevel);}),
     byYear:     pref(['byYear','applicationsByYear'], function(){ return groupByYear(apps); }),
     byMonth:    pref(['byMonth','monthlyApplications'], function(){ return groupByMonth(apps); }),
     byStatus:   pref(['byStatus','statusDistribution'], function(){ return groupCount(apps, function(a){return STATUS_META[a.statusKey].label;}); }),
@@ -819,30 +822,26 @@ function escapeHtml(s){ var d=document.createElement('div'); d.textContent=s; re
 /* ============================================================
    LOAD
    ============================================================ */
-function load(){
-  showSkeletons();
-  refreshBtn.classList.add('spinning');
-  Promise.all([
-    apiGet('statistics').catch(function(){ return null; }),
-    apiGet('applications').catch(function(){ return null; })
-  ]).then(function(results){
-    var statsData = results[0];
-    var appsRaw = results[1];
-    var appsList = extractList(appsRaw).map(normalizeApplication);
+function render(appsRaw){
+  var appsList = extractList(appsRaw).map(normalizeApplication);
+  if (!appsList.length){ showEmptyState(); return; }
+  var computed = computeAllStats(appsList, null);
+  window.__lastComputed = computed;
+  renderCards(computed);
+  renderAllCharts(computed);
+  lastUpdatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
 
-    if (!statsData && !appsRaw){
-      throw new Error('The Apps Script API could not be reached. Check the deployment URL and access settings.');
-    }
-    if (!appsList.length && !(statsData && Number(pick(statsData,['totalApplications','total'])) > 0)){
-      showEmptyState();
-      return;
-    }
-    var computed = computeAllStats(appsList, statsData);
-    window.__lastComputed = computed;
-    renderCards(computed);
-    renderAllCharts(computed);
-    lastUpdatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+/* Everything is computed from the applications list, so one request is enough.
+   The last answer is shown at once and replaced only if the fresh one differs. */
+function load(){
+  var cached = STUCache.get('applications');
+  if (cached) render(cached); else showSkeletons();
+  refreshBtn.classList.add('spinning');
+  apiGet('applications').then(function(appsRaw){
+    if (STUCache.set('applications', appsRaw) || !cached) render(appsRaw);
   }).catch(function(err){
+    if (cached) return; // keep showing the remembered data
     console.error(err);
     showError(err.message || 'Something went wrong while loading data.');
   }).finally(function(){

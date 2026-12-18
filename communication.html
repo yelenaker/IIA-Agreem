@@ -634,9 +634,10 @@ input,textarea{font-family:inherit;}
 <link rel="stylesheet" href="mobile.css?v=12">
 </nav>
 
-<script src="translations.js?v=7"></script>
+<script src="translations.js?v=8"></script>
+<script src="site-data.js?v=1"></script>
 <script src="config.js?v=3"></script>
-<script src="auth.js?v=7"></script>
+<script src="auth.js?v=8"></script>
 
 <main class="page">
   <header class="page-header">
@@ -1331,7 +1332,7 @@ function normalizeApplication(a, idx){
   return {
     id: String(pick(a, ['id', 'ID', 'rowIndex', 'row']) || ('row-' + idx)),
     university: (university || '').toString().trim(),
-    country: (country || '').toString().trim(),
+    country: STUClean.country(country),
     applicant: applicant || '—',
     firstName: (first || (applicant || '').split(' ')[0] || '').toString().trim(),
     email: (email || '').toString().trim(),
@@ -2244,6 +2245,11 @@ function openSendModal(){
     showToast('error', 'Add at least one recipient before sending.');
     return;
   }
+  var badRecipients = draft.recipients.filter(function(r){ return !isLikelyEmail(r); });
+  if (badRecipients.length){
+    showToast('error', 'Fix the address marked in red before sending: ' + badRecipients.join(', '));
+    return;
+  }
   document.getElementById('sendRecipients').textContent = draft.recipientsText;
   document.getElementById('sendSubject').textContent = draft.subject || '—';
   openModal(sendOverlay);
@@ -2330,6 +2336,10 @@ function load(){
   workspaceContent.classList.add('hidden');
   refreshBtn.classList.add('spinning');
 
+  // Show the remembered list at once; it is replaced below only if the fresh one differs.
+  var cachedApps = STUCache.get('applications');
+  if (cachedApps) showApplications(cachedApps);
+
   Promise.all([
     apiGet('applications'),
     loadFacultyDirectory(),
@@ -2338,26 +2348,32 @@ function load(){
     loadDrafts()
   ]).then(function(results){
     var raw = results[0];
-    var rows = extractList(raw);
-    var normalized = rows.map(normalizeApplication).filter(isRealApplication);
-
-    if (!normalized.length){
-      showEmptyDataState();
-      return;
-    }
-
-    state.apps = normalized;
-    state.selectedId = null;
-    renderCounts();
-    onFilterChange();
-    renderCards();
-    lastUpdatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    if (STUCache.set('applications', raw) || !cachedApps) showApplications(raw);
+    // Faculty directory and templates have arrived now: rebuild the open email with them.
+    else if (state.selectedId && currentApp()) selectApp(state.selectedId);
   }).catch(function(err){
+    if (cachedApps) return; // keep showing the remembered data
     console.error(err);
     showError(err.message || 'Something went wrong while loading data.');
   }).finally(function(){
     refreshBtn.classList.remove('spinning');
   });
+}
+
+function showApplications(raw){
+  var normalized = extractList(raw).map(normalizeApplication).filter(isRealApplication);
+  if (!normalized.length){
+    showEmptyDataState();
+    return;
+  }
+  var keep = state.selectedId;
+  state.apps = normalized;
+  state.selectedId = null;
+  renderCounts();
+  onFilterChange();
+  renderCards();
+  if (keep && state.apps.some(function(a){ return a.id === keep; })) selectApp(keep);
+  lastUpdatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 }
 
 /* ============================================================

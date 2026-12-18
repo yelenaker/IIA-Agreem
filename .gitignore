@@ -3,3 +3,4 @@ config.js
 1.txt
 *.xlsx
 .claude/
+apps-script-update/
