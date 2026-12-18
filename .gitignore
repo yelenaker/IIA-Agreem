@@ -4,3 +4,6 @@ config.js
 *.xlsx
 .claude/
 apps-script-update/
+
+# exports with personal data
+*.pdf

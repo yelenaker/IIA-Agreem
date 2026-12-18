@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="theme.js?v=3"></script>
-<script src="translations.js?v=8"></script>
-<script src="site-data.js?v=1"></script>
+<script src="translations.js?v=9"></script>
+<script src="site-data.js?v=2"></script>
 <title>Statistics · STU International Office</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -194,7 +194,7 @@ a{color:inherit;text-decoration:none;}
    STAT CARDS
    ============================================================ */
 .cards-grid{
-  display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:28px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px;
 }
 .stat-card{
   background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
@@ -411,6 +411,7 @@ var ICONS = {
   sun:      '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.4 4.4l1.8 1.8M17.8 17.8l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.4 19.6l1.8-1.8M17.8 6.2l1.8-1.8"/></svg>',
   moon:     '<svg viewBox="0 0 24 24"><path d="M20 14.3A8.4 8.4 0 1 1 9.7 4a7 7 0 0 0 10.3 10.3Z"/></svg>',
   alert:    '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.4h.01"/></svg>',
+  globe:    '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   inbox:    '<svg viewBox="0 0 24 24"><path d="M3 12l3-8h12l3 8"/><path d="M3 12v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6"/><path d="M3 12h5l1.5 3h5L16 12h5"/></svg>'
 };
 
@@ -518,12 +519,14 @@ var STATUS_META = {
   in_progress: { label:'In Progress', varName:'--status-progress' },
   signed:      { label:'Signed',      varName:'--status-signed' },
   rejected:    { label:'Rejected',    varName:'--status-rejected' },
-  unknown:     { label:'Other',       varName:'--text-tertiary' }
+  unknown:     { label:'No status',   varName:'--text-tertiary' }
 };
 function classifyStatus(raw){
   var s = (raw||'').toString().trim();
   if (!s) return 'unknown';
   var low = s.toLowerCase();
+  // "Pracuje sa na podpise" (working on the signature) is in progress, not signed
+  if (low.indexOf('pracuje') !== -1) return 'in_progress';
   if (low.indexOf('podp') !== -1 || low.indexOf('sign') !== -1) return 'signed';
   if (low.indexOf('zamiet') !== -1 || low.indexOf('reject') !== -1) return 'rejected';
   if (low.indexOf('nová') !== -1 || low.indexOf('nova') !== -1 || low === 'new') return 'new';
@@ -564,7 +567,9 @@ function normalizeApplication(a){
     studyLevel: pick(a, ['studyLevel','level','Study level']),
     status: status,
     statusKey: classifyStatus(status),
-    dateObj: parseDate(date)
+    dateObj: parseDate(date),
+    direction: pick(a, ['applicationType']) === 'STU_TO_FOREIGN' ? 'STU → partner' : 'Partner → STU',
+    english: STUClean.englishLevel(pick(a, ['languageStudents','englishStudents']))
   };
 }
 
@@ -599,6 +604,24 @@ function groupByMonth(list){
       return { label:label, count:e.count };
     });
 }
+/* One stacked-bar dataset per status for the given groups (top `n` by total). */
+var OUTCOME_KEYS = ['signed','in_progress','new','rejected','unknown'];
+function outcomeBy(apps, keyFn, n){
+  var groups = groupCount(apps, keyFn).slice(0, n);
+  return {
+    labels: groups.map(function(g){ return g.label; }),
+    series: OUTCOME_KEYS.map(function(k){
+      return { key:k, label:STATUS_META[k].label, color:STATUS_META[k].varName,
+        data: groups.map(function(g){
+          return apps.filter(function(a){
+            var keys = keyFn(a); return a.statusKey === k && (Array.isArray(keys) ? keys.indexOf(g.label) !== -1 : keys === g.label);
+          }).length;
+        }) };
+    }).filter(function(s){ return s.data.some(Boolean); })
+  };
+}
+function shortFaculty(label){ var m = String(label).match(/\(([^)]+)\)$/); return m ? m[1] : label; }
+
 function topNWithOther(entries, n){
   if (entries.length <= n) return entries;
   var head = entries.slice(0,n);
@@ -628,6 +651,19 @@ function computeAllStats(apps, stats){
 
   return {
     total:total, new:newCount, signed:signed, inProgress:inProgress, rejected:rejected,
+    noStatus: apps.filter(function(a){ return a.statusKey === 'unknown'; }).length,
+    // share of decided applications (signed or rejected) that ended signed
+    successRate: (signed + rejected) ? Math.round(signed * 100 / (signed + rejected)) : 0,
+    countries: groupCount(apps, function(a){ return a.country === 'Unknown' ? '' : a.country; }).length,
+    outcomeCountry: outcomeBy(apps, function(a){ return a.country; }, 8),
+    outcomeFaculty: outcomeBy(apps, function(a){ return STUClean.faculties(a.faculty).map(shortFaculty); }, 8),
+    byDirection: groupCount(apps, function(a){ return a.direction; }),
+    byProgramme: groupCount(apps, function(a){
+      var m = STUClean.mobilities(a.mobilityType);
+      if (m.length && m.every(function(x){ return /^BIP/.test(x); })) return 'BIP only';
+      return m.some(function(x){ return /^BIP/.test(x); }) ? 'Regular + BIP' : 'Regular agreement';
+    }),
+    byEnglish: groupCount(apps, function(a){ return a.english; }),
     /* Counted from the cleaned answers (one spelling per country, only real
        faculties, standard mobility codes) instead of the raw form text. */
     byCountry:  topNWithOther(groupCount(apps, function(a){return a.country;}), 8),
@@ -649,7 +685,10 @@ var CARD_DEFS = [
   { key:'new',        label:'New Applications',        icon:'new',      varc:'--status-new' },
   { key:'signed',     label:'Signed Agreements',       icon:'signed',   varc:'--status-signed' },
   { key:'inProgress', label:'Agreements in Progress',  icon:'progress', varc:'--status-progress' },
-  { key:'rejected',   label:'Rejected Applications',   icon:'rejected', varc:'--status-rejected' }
+  { key:'rejected',   label:'Rejected Applications',   icon:'rejected', varc:'--status-rejected' },
+  { key:'noStatus',   label:'No Status Yet',           icon:'alert',    varc:'--amber' },
+  { key:'successRate',label:'Success Rate',            icon:'signed',   varc:'--gold', suffix:'%' },
+  { key:'countries',  label:'Countries',               icon:'globe',    varc:'--accent' }
 ];
 
 var cardsSection = document.getElementById('cardsSection');
@@ -662,13 +701,13 @@ function showSkeletons(){
   chartsSection.innerHTML = CHART_DEFS.map(function(c){ return '<div class="skeleton skeleton-chart' + (c.wide?' chart-card--wide':'') + '"></div>'; }).join('');
 }
 
-function animateValue(el, to){
+function animateValue(el, to, suffix){
   var startTime = null; var duration = 850;
   function tick(now){
     if (startTime===null) startTime = now;
     var progress = Math.min((now-startTime)/duration, 1);
     var eased = 1-Math.pow(1-progress,3);
-    el.textContent = Math.round(to*eased).toLocaleString();
+    el.textContent = Math.round(to*eased).toLocaleString() + (suffix || '');
     if (progress < 1) requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -681,7 +720,7 @@ function renderCards(c){
       '<div><span class="stat-value" id="val-' + d.key + '">0</span><br/><span class="stat-label">' + t(d.label) + '</span></div>' +
     '</div>';
   }).join('');
-  CARD_DEFS.forEach(function(d){ animateValue(document.getElementById('val-'+d.key), c[d.key]); });
+  CARD_DEFS.forEach(function(d){ animateValue(document.getElementById('val-'+d.key), c[d.key], d.suffix); });
 }
 
 /* ============================================================
@@ -694,10 +733,15 @@ var CHART_DEFS = [
   { id:'chartStatus',   title:'Status Distribution',           sub:'current state', type:'doughnut',dataKey:'byStatus',   color:null },
   { id:'chartMobility', title:'Applications by Mobility Type', sub:'mobility',      type:'doughnut',dataKey:'byMobility', color:null },
   { id:'chartLevel',    title:'Applications by Study Level',   sub:'study level',   type:'doughnut',dataKey:'byLevel',    color:null },
-  { id:'chartYear',     title:'Applications by Year',          sub:'yearly totals', type:'bar-v',   dataKey:'byYear',     color:'--gold' }
+  { id:'chartDirection', title:'Who Applies',               sub:'direction',     type:'doughnut',dataKey:'byDirection', color:null },
+  { id:'chartProgramme', title:'BIP vs Regular Agreements', sub:'programme type', type:'doughnut',dataKey:'byProgramme', color:null },
+  { id:'chartEnglish',   title:'Required English Level',    sub:'incoming students', type:'doughnut',dataKey:'byEnglish', color:null },
+  { id:'chartYear',     title:'Applications by Year',          sub:'yearly totals', type:'bar-v',   dataKey:'byYear',     color:'--gold' },
+  { id:'chartOutcomeCountry', title:'Outcome by Country', sub:'signed vs rejected', type:'stack', dataKey:'outcomeCountry', wide:true },
+  { id:'chartOutcomeFaculty', title:'Outcome by Faculty', sub:'per STU faculty',   type:'stack', dataKey:'outcomeFaculty', wide:true }
 ];
 
-var STATUS_COLOR_BY_LABEL = { 'New':'--status-new','In Progress':'--status-progress','Signed':'--status-signed','Rejected':'--status-rejected','Other':'--text-tertiary' };
+var STATUS_COLOR_BY_LABEL = { 'New':'--status-new','In Progress':'--status-progress','Signed':'--status-signed','Rejected':'--status-rejected','No status':'--text-tertiary' };
 var PALETTE = ['--accent','--gold','--amber','--red','--status-progress','--status-new','--status-signed','--status-rejected','--text-tertiary'];
 
 function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -724,7 +768,29 @@ function renderAllCharts(computed){
     if (chartInstances[def.id]) { chartInstances[def.id].destroy(); }
     var entries = computed[def.dataKey] || [];
     var ctx = document.getElementById(def.id).getContext('2d');
-    var labels = entries.map(function(e){return e.label;});
+    if (def.type === 'stack'){
+      var st = entries;
+      if (!st.labels || !st.labels.length) return;
+      if (PHONE) ctx.canvas.parentElement.style.height = '240px';
+      chartInstances[def.id] = new Chart(ctx, {
+        type:'bar',
+        data:{ labels:st.labels, datasets:st.series.map(function(s){
+          return { label:t(s.label), data:s.data, backgroundColor:cssVar(s.color), borderRadius:4, maxBarThickness:22 };
+        }) },
+        options:{
+          indexAxis:'y', responsive:true, maintainAspectRatio:false,
+          plugins:{ legend:{ position:'bottom', labels:{ boxWidth:PHONE ? 7 : 10, boxHeight:PHONE ? 7 : 10, padding:PHONE ? 6 : 12, font:{size:PHONE ? 10 : 11.5} } },
+            tooltip:{ padding:10, cornerRadius:8, mode:'index', intersect:false } },
+          scales:{
+            x:{ stacked:true, grid:{ color:gridColor, drawTicks:false }, ticks:{ precision:0 } },
+            y:{ stacked:true, grid:{ display:false } }
+          }
+        }
+      });
+      return;
+    }
+    var rawLabels = entries.map(function(e){return e.label;});
+    var labels = rawLabels.map(function(l){ return t(l); });
     var values = entries.map(function(e){return e.count;});
 
     if (!entries.length){
@@ -772,7 +838,7 @@ function renderAllCharts(computed){
         }
       });
     } else if (def.type === 'doughnut'){
-      var colors = labels.map(function(l,i){
+      var colors = rawLabels.map(function(l,i){
         return cssVar(STATUS_COLOR_BY_LABEL[l] || PALETTE[i % PALETTE.length]);
       });
       if (PHONE) ctx.canvas.parentElement.style.height = '140px';

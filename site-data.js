@@ -89,7 +89,45 @@
     return out;
   }
 
-  window.STUClean = { country: country, faculties: faculties, mobilities: mobilities, levels: levels };
+  var EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i;
+
+  // Email cells may hold several addresses, names, or a stray space ("edu .tr").
+  // Returns the addresses that look real and whether anything else was in the cell.
+  function emails(raw) {
+    var text = String(raw || "").replace(/\s*\.\s*(?=[a-z]{2,}\b)/gi, ".").trim();
+    if (!text) return { valid: [], suspicious: false };
+    var parts = text.split(/[\s,;]+/).filter(Boolean);
+    var valid = parts.filter(function (p) { return EMAIL_RE.test(p); });
+    return { valid: valid, suspicious: valid.length === 0 || valid.length !== parts.length };
+  }
+
+  // Erasmus codes look like "TR ISTANBU19", "D BERLIN04", "CZ BRNO 14"; often typed into the university name.
+  function erasmusCode(text) {
+    var m = String(text || "").match(/(?:^|[^A-Z])([A-Z]{1,3} ?[A-Z]{3,8} ?\d{2})(?![\dA-Za-z])/);
+    return m ? m[1] : "";
+  }
+
+  // Comparable university name: no Erasmus code, brackets, accents or punctuation.
+  function universityKey(name) {
+    var s = String(name || "").replace(erasmusCode(name), " ").replace(/\([^)]*\)/g, " ");
+    return plain(s).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  // Required English level -> "B1" / "B2" / "C1" / "No requirement" / "Not sure" / "".
+  function englishLevel(raw) {
+    var t = plain(raw);
+    if (!t) return "";
+    var m = t.toUpperCase().match(/\b([ABC][12])\b/);
+    if (m) return m[1];
+    if (/not sure/.test(t)) return "Not sure";
+    if (/no |none|not required/.test(t + " ")) return "No requirement";
+    return "";
+  }
+
+  window.STUClean = {
+    country: country, faculties: faculties, mobilities: mobilities, levels: levels,
+    emails: emails, erasmusCode: erasmusCode, universityKey: universityKey, englishLevel: englishLevel
+  };
 
   /* ---------- 2. Last-answer memory ---------- */
 
@@ -118,4 +156,8 @@
   console.assert(country("türkiye") === "Türkiye" && country("FRANCE") === "France" && country("University of Alberta, Canada ") === "Canada" && country("Čína (China)") === "China", "STUClean.country");
   console.assert(faculties("Faculty of Civil Engineering (SvF), We are open to all").length === 1, "STUClean.faculties");
   console.assert(mobilities("STA - Staff Mobility for Teaching, BIPS").join("|") === MOBILITY.STA + "|" + MOBILITY.BIP, "STUClean.mobilities");
+  console.assert(emails("erasmus@gelisim.edu .tr").valid[0] === "erasmus@gelisim.edu.tr" && !emails("a@b.ua, c@d.ua").suspicious && emails("Amel CHARLEUX").suspicious && emails("dean or x@y.mu").suspicious, "STUClean.emails");
+  console.assert(erasmusCode("Istanbul Kültür University (TR ISTANBU19)") === "TR ISTANBU19" && erasmusCode("Hellenic Mediterranean UniversityG KRITIS05") === "G KRITIS05" && erasmusCode("NEWTON University CZ BRNO 14") === "CZ BRNO 14" && erasmusCode("ISCED 0714") === "" && erasmusCode("Bordeaux INP") === "", "STUClean.erasmusCode");
+  console.assert(universityKey("Berliner Hochschule für Technik (D BERLIN04)") === "berliner hochschule fur technik", "STUClean.universityKey");
+  console.assert(englishLevel("B2") === "B2" && englishLevel("No requirements") === "No requirement" && englishLevel("NOT REQUIRED") === "No requirement" && englishLevel("I am not sure") === "Not sure", "STUClean.englishLevel");
 })();

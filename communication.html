@@ -330,6 +330,20 @@ input,textarea{font-family:inherit;}
 .chip-row{display:flex;flex-wrap:wrap;gap:5px;}
 .chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);}
 .chip.chip-muted{background:var(--surface-sunken);color:var(--text-tertiary);}
+/* small flags on list items and the warnings box in the details */
+.app-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;}
+.flag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;letter-spacing:.02em;}
+.flag-bip{background:color-mix(in srgb, var(--gold) 16%, transparent);color:var(--gold);}
+.flag-warn{background:var(--status-rejected-soft);color:var(--status-rejected);}
+.flag-dup{background:var(--status-progress-soft);color:var(--status-progress);}
+.flag-nostatus{background:color-mix(in srgb, var(--amber) 16%, transparent);color:var(--amber);}
+.app-item.no-status{border-left:3px solid var(--amber);}
+.detail-alerts{display:flex;flex-direction:column;gap:6px;margin:-4px 0 14px;}
+.detail-alert{font-size:12.5px;line-height:1.45;padding:8px 11px;border-radius:10px;background:var(--status-rejected-soft);color:var(--text-primary);}
+.detail-alert.info{background:var(--status-progress-soft);}
+.detail-alert.note{background:color-mix(in srgb, var(--amber) 13%, transparent);}
+.detail-alert a{color:var(--accent);font-weight:600;cursor:pointer;}
+.segmented{flex-wrap:wrap;}
 
 /* email card */
 .email-card{
@@ -634,8 +648,8 @@ input,textarea{font-family:inherit;}
 <link rel="stylesheet" href="mobile.css?v=12">
 </nav>
 
-<script src="translations.js?v=8"></script>
-<script src="site-data.js?v=1"></script>
+<script src="translations.js?v=9"></script>
+<script src="site-data.js?v=2"></script>
 <script src="config.js?v=3"></script>
 <script src="auth.js?v=9"></script>
 
@@ -673,6 +687,7 @@ input,textarea{font-family:inherit;}
         </div>
         <div class="segmented" id="filterSegmented">
           <button class="segmented-btn active" data-filter="new">New Applications <span class="segmented-count" id="countNew">0</span></button>
+          <button class="segmented-btn" data-filter="nostatus">No Status <span class="segmented-count" id="countNoStatus">0</span></button>
           <button class="segmented-btn" data-filter="signed">Signed Agreements <span class="segmented-count" id="countSigned">0</span></button>
         </div>
         <div class="date-filter">
@@ -1072,6 +1087,8 @@ function classifyStatus(raw){
   var s = (raw||'').toString().trim();
   if (!s) return 'new';
   var low = s.toLowerCase();
+  // "Pracuje sa na podpise" (working on the signature) is in progress, not signed
+  if (low.indexOf('pracuje') !== -1) return 'in_progress';
   if (low.indexOf('podp') !== -1 || low.indexOf('sign') !== -1) return 'signed';
   if (low.indexOf('zamiet') !== -1 || low.indexOf('reject') !== -1) return 'rejected';
   if (low.indexOf('nová') !== -1 || low.indexOf('nova') !== -1 || low === 'new') return 'new';
@@ -1346,13 +1363,34 @@ function normalizeApplication(a, idx){
     languageOther: (langOther || '').toString().trim(),
     contactName: (contactName || '').toString().trim(),
     contactEmail: (contactEmail || '').toString().trim(),
-    erasmusCode: (erasmusCode || '').toString().trim(),
+    // the code is often typed into the university name instead of its own field
+    erasmusCode: (erasmusCode || '').toString().trim() || STUClean.erasmusCode(university),
+    contactCheck: STUClean.emails(contactEmail),
+    emailCheck: STUClean.emails(email),
     overlaps: splitLines(overlapsRaw),
     status: (status || '').toString().trim(),
     statusKey: classifyStatus(status),
+    // blank status cell: still treated as new, but flagged so the office can set it
+    noStatus: !String(status || '').trim(),
     dateObj: parseDate(date),
-    aiDescription: null
+    aiDescription: null,
+    related: []
   };
+}
+
+/* Applications from the same applicant email or the same university (also
+   "Bordeaux INP" vs "ENSPIMA / Bordeaux INP"), so the office sees repeats. */
+function linkRelated(apps){
+  var keys = apps.map(function(a){ return STUClean.universityKey(a.university); });
+  apps.forEach(function(a, i){
+    a.related = apps.filter(function(b, j){
+      if (i === j) return false;
+      if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) return true;
+      var x = keys[i], y = keys[j];
+      if (!x || !y) return false;
+      return x === y || (Math.min(x.length, y.length) >= 8 && (x.indexOf(y) !== -1 || y.indexOf(x) !== -1));
+    }).map(function(b){ return b.id; });
+  });
 }
 function isRealApplication(a){
   return !!(a.university || a.email || (a.applicant && a.applicant !== '—'));
@@ -1411,8 +1449,8 @@ function buildFacultyRecipients(app){
   return { emails:emails, missing:missing };
 }
 function buildPartnerRecipients(app){
-  var email = app.contactEmail || app.email;
-  return { emails: email ? [email] : [], missing: email ? [] : ['contact'] };
+  var emails = app.contactCheck.valid.length ? app.contactCheck.valid : app.emailCheck.valid;
+  return { emails: emails.slice(), missing: emails.length ? [] : ['contact'] };
 }
 function buildSubject(app, templateKey){
   if (templateKey === 'partner') return 'Inter-Institutional Agreement Request Received';
@@ -1649,7 +1687,7 @@ var STAGE_LABELS = {
   in_progress: 'In progress',
   signed: 'Signed — ready to notify partner',
   rejected: 'Rejected',
-  unknown: 'Other'
+  unknown: 'No status'
 };
 var STATUS_BADGE_CLASS = { new:'badge-new', in_progress:'badge-progress', signed:'badge-signed', rejected:'badge-rejected', unknown:'badge-progress' };
 
@@ -1658,6 +1696,7 @@ function stageLabel(app){ return app.status || STAGE_LABELS[app.statusKey] || 'U
 function renderCounts(){
   countNewEl.textContent = String(state.apps.filter(function(a){ return a.statusKey === 'new'; }).length);
   countSignedEl.textContent = String(state.apps.filter(function(a){ return a.statusKey === 'signed'; }).length);
+  document.getElementById('countNoStatus').textContent = String(state.apps.filter(function(a){ return a.noStatus; }).length);
 }
 
 function startOfDay(d){ var x = new Date(d); x.setHours(0,0,0,0); return x; }
@@ -1684,15 +1723,26 @@ function onFilterChange(){
   state.visibleApps = state.apps.filter(function(a){
     if (state.activeFilter === 'new' && a.statusKey !== 'new') return false;
     if (state.activeFilter === 'signed' && a.statusKey !== 'signed') return false;
+    if (state.activeFilter === 'nostatus' && !a.noStatus) return false;
     if (!appMatchesDateRange(a)) return false;
     if (state.searchQuery){
       var q = state.searchQuery;
-      var hay = (a.university + ' ' + a.applicant + ' ' + a.email).toLowerCase();
+      var hay = (a.university + ' ' + a.applicant + ' ' + a.email + ' ' + a.country + ' ' + a.erasmusCode).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
   });
   renderList();
+}
+
+function hasEmailProblem(a){ return a.contactCheck.suspicious || a.emailCheck.suspicious; }
+function appFlags(a){
+  var f = [];
+  if (a.noStatus) f.push('<span class="flag flag-nostatus">No status</span>');
+  if (a.mobilityCodes.indexOf('BIP') !== -1) f.push('<span class="flag flag-bip">BIP</span>');
+  if (a.related.length) f.push('<span class="flag flag-dup">Repeat</span>');
+  if (hasEmailProblem(a)) f.push('<span class="flag flag-warn">Check email</span>');
+  return f.length ? '<div class="app-flags">' + f.join('') + '</div>' : '';
 }
 
 function renderList(){
@@ -1702,7 +1752,7 @@ function renderList(){
   }
   appList.innerHTML = state.visibleApps.map(function(a){
     var badgeClass = STATUS_BADGE_CLASS[a.statusKey] || 'badge-progress';
-    return '<div class="app-item' + (a.id === state.selectedId ? ' active' : '') + '" data-id="' + escapeHtml(a.id) + '">' +
+    return '<div class="app-item' + (a.id === state.selectedId ? ' active' : '') + (a.noStatus ? ' no-status' : '') + '" data-id="' + escapeHtml(a.id) + '">' +
       '<div class="app-item-top">' +
         '<div><div class="app-item-uni">' + escapeHtml(a.university || 'Unknown university') + '</div>' +
         '<div class="app-item-country">' + ICONS.pin + '<span>' + escapeHtml(a.country || 'Unknown') + '</span></div></div>' +
@@ -1710,6 +1760,7 @@ function renderList(){
       '</div>' +
       '<div class="app-item-applicant">' + ICONS.mail + '<span>' + escapeHtml(a.applicant) + (a.email ? ' · ' + escapeHtml(a.email) : '') + '</span></div>' +
       '<div class="app-item-stage">' + escapeHtml(stageLabel(a)) + '</div>' +
+      appFlags(a) +
     '</div>';
   }).join('');
   Array.prototype.forEach.call(appList.querySelectorAll('.app-item'), function(el){
@@ -1808,6 +1859,27 @@ function chipRow(items, muted){
   if (!items.length) return '<span class="detail-value empty">None specified</span>';
   return '<div class="chip-row">' + items.map(function(i){ return '<span class="chip' + (muted?' chip-muted':'') + '">' + escapeHtml(i) + '</span>'; }).join('') + '</div>';
 }
+function detailAlerts(app){
+  var out = [];
+  if (app.noStatus) out.push('<div class="detail-alert note">' + escapeHtml(t('This application has no status in the sheet yet.')) + '</div>');
+  [['Applicant email', app.email, app.emailCheck], ['Signing person email', app.contactEmail, app.contactCheck]].forEach(function(r){
+    if (!r[2].suspicious || !String(r[1] || '').trim()) return;
+    out.push('<div class="detail-alert">' + escapeHtml(t(r[0])) + ': <b>' + escapeHtml(r[1]) + '</b> — ' +
+      escapeHtml(t(r[2].valid.length ? 'only these look valid:' : 'does not look like an email address.')) +
+      (r[2].valid.length ? ' <span class="mono">' + escapeHtml(r[2].valid.join(', ')) + '</span>' : '') + '</div>');
+  });
+  if (app.related.length){
+    var links = app.related.map(function(id){
+      var b = state.apps.filter(function(x){ return x.id === id; })[0];
+      if (!b) return '';
+      return '<a data-goto="' + escapeHtml(id) + '">' + escapeHtml(b.university || b.applicant) + '</a> <span class="muted">(' +
+        escapeHtml(b.applicant) + (b.dateObj ? ', ' + b.dateObj.toLocaleDateString() : '') + ', ' + escapeHtml(b.status || t('No status')) + ')</span>';
+    }).filter(Boolean);
+    out.push('<div class="detail-alert info">' + escapeHtml(t('Related applications:')) + ' ' + links.join('; ') + '</div>');
+  }
+  return out.length ? '<div class="detail-alerts">' + out.join('') + '</div>' : '';
+}
+
 function renderDetailCard(app){
   var badgeClass = STATUS_BADGE_CLASS[app.statusKey] || 'badge-progress';
   var facultyLabels = app.facultyCodes.map(function(c){ return facultyLabel(c); });
@@ -1827,6 +1899,7 @@ function renderDetailCard(app){
       '<div class="detail-sub">' + ICONS.pin + '<span>' + escapeHtml(app.country || 'Unknown country') + '</span></div></div>' +
       '<span class="badge ' + badgeClass + '">' + escapeHtml(app.status || STAGE_LABELS[app.statusKey] || 'Other') + '</span>' +
     '</div>' +
+    detailAlerts(app) +
     '<div class="detail-grid">' +
       detailRow('Applicant', escapeHtml(app.applicant) + (app.position ? ' <span class="muted">(' + escapeHtml(app.position) + ')</span>' : '')) +
       detailRow('Email', app.email ? '<a href="mailto:' + escapeHtml(app.email) + '">' + escapeHtml(app.email) + '</a>' : '<span class="detail-value empty">Not provided</span>') +
@@ -1840,6 +1913,9 @@ function renderDetailCard(app){
       detailRow('Reason for cooperation', app.reason ? escapeHtml(app.reason) : '<span class="empty">Not provided</span>', true) +
       detailRow('Status', '<span class="badge ' + badgeClass + '">' + escapeHtml(app.status || STAGE_LABELS[app.statusKey] || 'Other') + '</span>') +
     '</div>';
+  Array.prototype.forEach.call(detailCard.querySelectorAll('[data-goto]'), function(a){
+    a.addEventListener('click', function(){ selectApp(a.getAttribute('data-goto')); });
+  });
 }
 
 /* ============================================================
@@ -2367,6 +2443,7 @@ function showApplications(raw){
     return;
   }
   var keep = state.selectedId;
+  linkRelated(normalized);
   state.apps = normalized;
   state.selectedId = null;
   renderCounts();

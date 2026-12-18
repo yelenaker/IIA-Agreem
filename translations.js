@@ -231,7 +231,41 @@ const I18N = {
             "In Progress": "V procese",
             "Signed": "Podpísaná",
             "Rejected": "Zamietnutá",
-            "Other": "Ostatné"
+            "Other": "Ostatné",
+            "No status": "Bez stavu",
+            "Applications": "Žiadosti",
+
+            // Statistics — new cards and charts
+            "No Status Yet": "Zatiaľ bez stavu",
+            "Success Rate": "Úspešnosť",
+            "Outcome by Country": "Výsledky podľa krajín",
+            "signed vs rejected": "podpísané vs zamietnuté",
+            "Outcome by Faculty": "Výsledky podľa fakúlt",
+            "per STU faculty": "podľa fakulty STU",
+            "Who Applies": "Kto žiada",
+            "direction": "smer",
+            "BIP vs Regular Agreements": "BIP vs bežné dohody",
+            "programme type": "typ programu",
+            "Required English Level": "Požadovaná úroveň angličtiny",
+            "incoming students": "prichádzajúci študenti",
+            "Partner → STU": "Partner → STU",
+            "STU → partner": "STU → partner",
+            "BIP only": "Iba BIP",
+            "Regular + BIP": "Bežná + BIP",
+            "Regular agreement": "Bežná dohoda",
+            "No requirement": "Bez požiadavky",
+            "Not sure": "Neisté",
+
+            // Communication — checks
+            "No Status": "Bez stavu",
+            "Repeat": "Opakovaná",
+            "Check email": "Skontrolovať e-mail",
+            "This application has no status in the sheet yet.": "Táto žiadosť zatiaľ nemá v tabuľke stav.",
+            "Applicant email": "E-mail žiadateľa",
+            "Signing person email": "E-mail podpisujúcej osoby",
+            "only these look valid:": "platne vyzerajú iba tieto:",
+            "does not look like an email address.": "nevyzerá ako e-mailová adresa.",
+            "Related applications:": "Súvisiace žiadosti:"
 
         }
 
